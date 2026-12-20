@@ -14,7 +14,16 @@ h1{text-align:center;color:#fff;text-shadow:0 3px 0 #7c3aed;font-size:34px;margi
 .lv small{display:block;font-size:10px}
 .hud{display:flex;justify-content:space-between;margin:12px 0;font-weight:bold;font-size:18px;background:#fff;border-radius:14px;padding:8px 12px}
 .board{position:relative;width:100%;aspect-ratio:1;background:#8b5cf6;border-radius:20px;padding:8px;box-shadow:0 6px 0 #5b21b6}
-.tile{position:absolute;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25);transition:left .12s,top .12s;cursor:pointer;user-select:none;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.tile{position:absolute;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25);transition:left .22s cubic-bezier(.2,.9,.3,1.25),top .22s cubic-bezier(.2,.9,.3,1.25),transform .22s cubic-bezier(.2,.9,.3,1.25),filter .15s;cursor:grab;user-select:none;touch-action:none;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.board{touch-action:none}
+.tile.drag{z-index:5;filter:brightness(1.12);box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),0 10px 18px rgba(0,0,0,.3);cursor:grabbing}
+.tile.ok{box-shadow:inset 0 -6px 0 rgba(0,0,0,.18),0 0 0 3px rgba(255,255,255,.7)}
+.tile.hint{animation:pulse .5s ease-in-out 5 alternate}
+.tile.shake{animation:shake .3s}
+.tile.party{animation:party .6s ease}
+@keyframes pulse{to{filter:brightness(1.4);outline:5px solid #fff}}
+@keyframes shake{25%{translate:-6px 0}75%{translate:6px 0}}
+@keyframes party{40%{translate:0 -18px;rotate:-8deg}70%{rotate:6deg}}
 .btn{display:block;width:100%;padding:14px;border:none;border-radius:16px;font-size:18px;font-weight:bold;margin-top:10px;cursor:pointer;color:#fff;background:#22c55e;box-shadow:0 4px 0 #15803d}
 .btn.y{background:#f59e0b;box-shadow:0 4px 0 #b45309}.btn.g{background:#94a3b8;box-shadow:0 4px 0 #475569}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
@@ -56,19 +65,33 @@ clearInterval(timer);timer=setInterval(()=>{if(G.over)return;G.time++;if(L.mode=
 function noLives(){modal(`<h2>💔 Sem vidas</h2><p>Próxima vida em ${nextIn()}</p>${S.premium?'':'<button class="btn" onclick="closeM();ad(()=>{S.lives++;save();map()})">📺 Anúncio: +1 ❤️</button>'}<button class="btn y" onclick="closeM();buyLife()">120 🪙: +1 ❤️</button><button class="btn g" onclick="closeM()">Esperar</button>`)}
 function hud(){const e=document.getElementById('hud');if(!e)return;const L=G.L;e.innerHTML=`<span>Fase ${G.n}${L.boss?' 👑':''}</span>`+(L.mode=='moves'?`<span>👣 ${G.maxMoves-G.moves}</span>`:`<span>⏱️ ${G.maxTime-G.time}s</span>`)}
 function render(){const {r,c}=G.L;let h=topBar()+`<div class="hud" id="hud"></div><div class="board" id="b">`;
-const W=100/c,H=100/r;G.a.forEach((v,i)=>{if(!v)return;h+=`<div class="tile" onclick="tap(${i})" style="left:calc(${(i%c)*W}% + 4px);top:calc(${(i/c|0)*H}% + 4px);width:calc(${W}% - 8px);height:calc(${H}% - 8px);background:${COLORS[(v-1)%12]};font-size:${c>3?44:56}px">${v}</div>`});
-h+=`</div><div class="row"><button class="btn y" onclick="hint()">💡 Dica 30🪙</button><button class="btn g" onclick="quit()">Sair</button></div>`;$(h);hud();swipe()}
-function tap(i){if(G.over)return;const c=G.L.c,z=G.a.indexOf(0);const zr=z/c|0,zc=z%c,ir=i/c|0,ic=i%c;
-if(zr==ir){const s=Math.sign(i-z);for(let k=z;k!=i;k+=s)[G.a[k],G.a[k+s]]=[G.a[k+s],G.a[k]];G.moves+=Math.abs(i-z)}
-else if(zc==ic){const s=Math.sign(i-z)*c;for(let k=z;k!=i;k+=s)[G.a[k],G.a[k+s]]=[G.a[k+s],G.a[k]];G.moves+=Math.abs(ir-zr)}else return;
-navigator.vibrate&&navigator.vibrate(10);render();
-if(solved(G.a))return win();if(G.L.mode=='moves'&&G.moves>=G.maxMoves)lose()}
-function swipe(){const b=document.getElementById('b');let x,y;b.ontouchstart=e=>{x=e.touches[0].clientX;y=e.touches[0].clientY};
-b.ontouchend=e=>{const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;if(Math.max(Math.abs(dx),Math.abs(dy))<30)return;
-const c=G.L.c,z=G.a.indexOf(0);let t;if(Math.abs(dx)>Math.abs(dy))t=dx>0?(z%c?z-1:-1):(z%c<c-1?z+1:-1);else t=dy>0?z-c:z+c;if(t>=0&&t<G.a.length)tap(t)}}
-function hint(){if(S.coins<30)return alert('Moedas insuficientes');const c=G.L.c,z=G.a.indexOf(0);let best=null,bd=1e9;
+const W=100/c,H=100/r;G.a.forEach((v,i)=>{if(!v)return;h+=`<div class="tile" id="t${v}" data-v="${v}" style="width:calc(${W}% - 8px);height:calc(${H}% - 8px);background:${COLORS[(v-1)%12]};font-size:${c>3?44:56}px">${v}</div>`});
+h+=`</div><div class="row"><button class="btn y" onclick="hint()">💡 Dica 30🪙</button><button class="btn g" onclick="quit()">Sair</button></div>`;$(h);place();hud();drag()}
+function place(){const {r,c}=G.L,W=100/c,H=100/r;G.a.forEach((v,i)=>{if(!v)return;const t=document.getElementById('t'+v);t.style.left=`calc(${(i%c)*W}% + 4px)`;t.style.top=`calc(${(i/c|0)*H}% + 4px)`;t.classList.toggle('ok',v==i+1)})}
+function tap(i){if(G.over)return false;const c=G.L.c,z=G.a.indexOf(0);const zr=z/c|0,zc=z%c,ir=i/c|0,ic=i%c;
+if(zr==ir&&i!=z){const s=Math.sign(i-z);for(let k=z;k!=i;k+=s)[G.a[k],G.a[k+s]]=[G.a[k+s],G.a[k]];G.moves+=Math.abs(i-z)}
+else if(zc==ic&&i!=z){const s=Math.sign(i-z)*c;for(let k=z;k!=i;k+=s)[G.a[k],G.a[k+s]]=[G.a[k+s],G.a[k]];G.moves+=Math.abs(ir-zr)}else return false;
+navigator.vibrate&&navigator.vibrate(12);place();hud();
+if(solved(G.a)){G.over=true;clearInterval(timer);document.querySelectorAll('.tile').forEach((t,k)=>setTimeout(()=>t.classList.add('party'),k*60));setTimeout(win,900);return true}
+if(G.L.mode=='moves'&&G.moves>=G.maxMoves)setTimeout(lose,250);return true}
+function shake(el){el.classList.remove('shake');void el.offsetWidth;el.classList.add('shake')}
+function drag(){const b=document.getElementById('b');
+b.onpointerdown=e=>{if(G.over)return;const el=e.target.closest('.tile');if(!el)return;e.preventDefault();
+const i=G.a.indexOf(+el.dataset.v),c=G.L.c,z=G.a.indexOf(0),zr=z/c|0,zc=z%c,ir=i/c|0,ic=i%c;let axis,dir,step,group=[];
+if(zr==ir){axis='x';dir=Math.sign(z-i);step=dir}else if(zc==ic){axis='y';dir=Math.sign(z-i);step=dir*c}else{shake(el);return}
+for(let k=i;k!=z;k+=step)group.push(document.getElementById('t'+G.a[k]));
+const cell=axis=='x'?(b.clientWidth-16)/c:(b.clientHeight-16)/G.L.r;
+group.forEach(t=>{t.style.transition='none';t.classList.add('drag')});
+const sx=e.clientX,sy=e.clientY;let d=0;b.setPointerCapture(e.pointerId);
+b.onpointermove=ev=>{const raw=axis=='x'?ev.clientX-sx:ev.clientY-sy;d=Math.max(0,Math.min(cell,raw*dir));
+group.forEach(t=>t.style.transform=axis=='x'?`translateX(${d*dir}px)`:`translateY(${d*dir}px)`)};
+b.onpointerup=b.onpointercancel=ev=>{b.onpointermove=b.onpointerup=b.onpointercancel=null;
+const isTap=Math.abs(ev.clientX-sx)+Math.abs(ev.clientY-sy)<8;
+group.forEach(t=>{t.style.transition='';t.classList.remove('drag');t.style.transform=''});
+if(isTap||d>cell*.35)tap(i)}}}
+function hint(){if(G.over)return;if(S.coins<30)return alert('Moedas insuficientes');const c=G.L.c,z=G.a.indexOf(0);let best=null,bd=1e9;
 [z-c,z+c,z%c?z-1:-1,z%c<c-1?z+1:-1].forEach(t=>{if(t<0||t>=G.a.length)return;const b=[...G.a];[b[z],b[t]]=[b[t],b[z]];const d=manhattan(b,c);if(d<bd){bd=d;best=t}});
-S.coins-=30;save();render();const el=document.querySelectorAll('.tile');el.forEach(e=>{if(e.getAttribute('onclick')=='tap('+best+')')e.style.outline='5px solid #fff'})}
+S.coins-=30;save();document.querySelector('.top').outerHTML=topBar();const el=document.getElementById('t'+G.a[best]);el.classList.add('hint');setTimeout(()=>el.classList.remove('hint'),2500)}
 function quit(){if(!G.over&&G.moves>0&&!confirm('Sair agora gasta 1 vida. Sair?'))return;if(!G.over&&G.moves>0){S.lives--;if(S.lives==maxL()-1)S.last=Date.now();save()}map()}
 function win(){G.over=true;clearInterval(timer);const L=G.L;const left=L.mode=='moves'?1-G.moves/G.maxMoves:1-G.time/G.maxTime;const st=left>=.5?3:left>=.3?2:1;
 let coins=(10+5*st)*(L.boss?2:1);S.stars[G.n]=Math.max(S.stars[G.n]||0,st);S.coins+=coins;save();
