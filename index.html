@@ -33,9 +33,9 @@ function tickLives(){if(S.lives>=maxL()){S.last=Date.now();return}const n=Math.f
 function nextIn(){if(S.lives>=maxL())return'cheio';const ms=regen()-(Date.now()-S.last);const m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000);return m+':'+String(s).padStart(2,'0')}
 const $=h=>document.getElementById('app').innerHTML=h;
 let G=null,timer=null;
-function top(){return`<div class="top"><span>❤️ ${S.lives}/${maxL()} <small>${nextIn()}</small></span><span>🪙 ${S.coins}</span><span onclick="togglePrem()" style="cursor:pointer">${S.premium?'👑 Premium':'☆ Free'}</span></div>`}
+function topBar(){return`<div class="top"><span>❤️ ${S.lives}/${maxL()} <small>${nextIn()}</small></span><span>🪙 ${S.coins}</span><span onclick="togglePrem()" style="cursor:pointer">${S.premium?'👑 Premium':'☆ Free'}</span></div>`}
 function map(){clearInterval(timer);G=null;tickLives();let total=0;Object.values(S.stars).forEach(v=>total+=v);
-let h=top()+`<h1>🍭 Doce de Números</h1><div style="text-align:center;font-weight:bold">⭐ ${total}/90</div><div class="map">`;
+let h=topBar()+`<h1>🍭 Doce de Números</h1><div style="text-align:center;font-weight:bold">⭐ ${total}/90</div><div class="map">`;
 LEVELS.forEach((L,i)=>{const n=i+1,open=n==1||S.stars[n-1];const st=S.stars[n]||0;
 h+=`<button class="lv ${L.boss?'boss':''}" ${open?'':'disabled'} onclick="start(${n})">${n}<small>${'★'.repeat(st)}${'☆'.repeat(open?3-st:0)}</small></button>`});
 h+=`</div><button class="btn y" onclick="buyLife()">+1 ❤️ por 120 🪙</button>${S.premium?'':'<button class="btn" onclick="ad(()=>{S.lives=Math.min(maxL(),S.lives+1);save();map()})">📺 Assistir anúncio: +1 ❤️</button>'}
@@ -55,7 +55,7 @@ G={n,L,a,moves:0,maxMoves:Math.ceil(est*L.f),time:0,maxTime:Math.ceil(est*L.f*1.
 clearInterval(timer);timer=setInterval(()=>{if(G.over)return;G.time++;if(L.mode=='time'&&G.time>=G.maxTime)lose();hud()},1000);render()}
 function noLives(){modal(`<h2>💔 Sem vidas</h2><p>Próxima vida em ${nextIn()}</p>${S.premium?'':'<button class="btn" onclick="closeM();ad(()=>{S.lives++;save();map()})">📺 Anúncio: +1 ❤️</button>'}<button class="btn y" onclick="closeM();buyLife()">120 🪙: +1 ❤️</button><button class="btn g" onclick="closeM()">Esperar</button>`)}
 function hud(){const e=document.getElementById('hud');if(!e)return;const L=G.L;e.innerHTML=`<span>Fase ${G.n}${L.boss?' 👑':''}</span>`+(L.mode=='moves'?`<span>👣 ${G.maxMoves-G.moves}</span>`:`<span>⏱️ ${G.maxTime-G.time}s</span>`)}
-function render(){const {r,c}=G.L;let h=top()+`<div class="hud" id="hud"></div><div class="board" id="b">`;
+function render(){const {r,c}=G.L;let h=topBar()+`<div class="hud" id="hud"></div><div class="board" id="b">`;
 const W=100/c,H=100/r;G.a.forEach((v,i)=>{if(!v)return;h+=`<div class="tile" onclick="tap(${i})" style="left:calc(${(i%c)*W}% + 4px);top:calc(${(i/c|0)*H}% + 4px);width:calc(${W}% - 8px);height:calc(${H}% - 8px);background:${COLORS[(v-1)%12]};font-size:${c>3?44:56}px">${v}</div>`});
 h+=`</div><div class="row"><button class="btn y" onclick="hint()">💡 Dica 30🪙</button><button class="btn g" onclick="quit()">Sair</button></div>`;$(h);hud();swipe()}
 function tap(i){if(G.over)return;const c=G.L.c,z=G.a.indexOf(0);const zr=z/c|0,zc=z%c,ir=i/c|0,ic=i%c;
