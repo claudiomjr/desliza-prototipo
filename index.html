@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="pt-br"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<title>Desliza! – Protótipo</title>
+<style>
+*{box-sizing:border-box;margin:0;font-family:"Trebuchet MS",system-ui,sans-serif}
+body{background:linear-gradient(#7dd3fc,#c4b5fd);min-height:100vh;display:flex;justify-content:center;color:#3b0764}
+#app{width:100%;max-width:420px;padding:14px}
+.top{display:flex;justify-content:space-between;background:#fff;border-radius:18px;padding:10px 14px;font-weight:bold;box-shadow:0 4px 0 #a78bfa}
+h1{text-align:center;color:#fff;text-shadow:0 3px 0 #7c3aed;font-size:34px;margin:12px 0}
+.map{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:10px}
+.lv{aspect-ratio:1;border:none;border-radius:50%;font-size:18px;font-weight:bold;background:#fde047;box-shadow:0 4px 0 #ca8a04;color:#713f12;cursor:pointer}
+.lv.boss{background:#f472b6;box-shadow:0 4px 0 #be185d;color:#fff}
+.lv:disabled{background:#e5e7eb;box-shadow:0 4px 0 #9ca3af;color:#9ca3af}
+.lv small{display:block;font-size:10px}
+.hud{display:flex;justify-content:space-between;margin:12px 0;font-weight:bold;font-size:18px;background:#fff;border-radius:14px;padding:8px 12px}
+.board{position:relative;width:100%;aspect-ratio:1;background:#8b5cf6;border-radius:20px;padding:8px;box-shadow:0 6px 0 #5b21b6}
+.tile{position:absolute;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:900;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.25);transition:left .12s,top .12s;cursor:pointer;user-select:none;box-shadow:inset 0 -6px 0 rgba(0,0,0,.18)}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:16px;font-size:18px;font-weight:bold;margin-top:10px;cursor:pointer;color:#fff;background:#22c55e;box-shadow:0 4px 0 #15803d}
+.btn.y{background:#f59e0b;box-shadow:0 4px 0 #b45309}.btn.g{background:#94a3b8;box-shadow:0 4px 0 #475569}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;padding:20px}
+.card{background:#fff;border-radius:22px;padding:22px;width:100%;max-width:360px;text-align:center}
+.card h2{font-size:26px;margin-bottom:8px}.stars{font-size:40px;margin:8px 0}
+.row{display:flex;gap:8px}.row .btn{font-size:15px}
+.note{font-size:12px;text-align:center;margin-top:12px;color:#4c1d95}
+</style></head><body><div id="app"></div>
+<script>
+const COLORS=['#ef4444','#f97316','#eab308','#22c55e','#06b6d4','#3b82f6','#8b5cf6','#ec4899','#14b8a6','#f43f5e','#84cc16','#6366f1'];
+const LEVELS=[];for(let i=1;i<=30;i++){const [r,c]=i<=5?[2,2]:i<=20?[3,3]:[3,4];const t=(i-1)/29;LEVELS.push({r,c,f:3-1.6*t,mode:i%2?'moves':'time',boss:i%10==0})}
+let S=JSON.parse(localStorage.getItem('desliza')||'null')||{lives:5,last:Date.now(),coins:50,stars:{},premium:false};
+const maxL=()=>S.premium?8:5, regen=()=>(S.premium?20:30)*60000;
+function save(){localStorage.setItem('desliza',JSON.stringify(S))}
+function tickLives(){if(S.lives>=maxL()){S.last=Date.now();return}const n=Math.floor((Date.now()-S.last)/regen());if(n>0){S.lives=Math.min(maxL(),S.lives+n);S.last+=n*regen()}save()}
+function nextIn(){if(S.lives>=maxL())return'cheio';const ms=regen()-(Date.now()-S.last);const m=Math.floor(ms/60000),s=Math.floor(ms%60000/1000);return m+':'+String(s).padStart(2,'0')}
+const $=h=>document.getElementById('app').innerHTML=h;
+let G=null,timer=null;
+function top(){return`<div class="top"><span>❤️ ${S.lives}/${maxL()} <small>${nextIn()}</small></span><span>🪙 ${S.coins}</span><span onclick="togglePrem()" style="cursor:pointer">${S.premium?'👑 Premium':'☆ Free'}</span></div>`}
+function map(){clearInterval(timer);G=null;tickLives();let total=0;Object.values(S.stars).forEach(v=>total+=v);
+let h=top()+`<h1>🍭 Doce de Números</h1><div style="text-align:center;font-weight:bold">⭐ ${total}/90</div><div class="map">`;
+LEVELS.forEach((L,i)=>{const n=i+1,open=n==1||S.stars[n-1];const st=S.stars[n]||0;
+h+=`<button class="lv ${L.boss?'boss':''}" ${open?'':'disabled'} onclick="start(${n})">${n}<small>${'★'.repeat(st)}${'☆'.repeat(open?3-st:0)}</small></button>`});
+h+=`</div><button class="btn y" onclick="buyLife()">+1 ❤️ por 120 🪙</button>${S.premium?'':'<button class="btn" onclick="ad(()=>{S.lives=Math.min(maxL(),S.lives+1);save();map()})">📺 Assistir anúncio: +1 ❤️</button>'}
+<p class="note">Protótipo – toque no Free/Premium para alternar o modo.</p>`;$(h)}
+function togglePrem(){S.premium=!S.premium;S.lives=Math.min(S.lives,maxL());save();G?render():map()}
+function buyLife(){if(S.lives>=maxL())return alert('Vidas cheias!');if(S.coins<120)return alert('Moedas insuficientes');S.coins-=120;S.lives++;save();map()}
+function ad(cb){if(S.premium)return cb();modal(`<h2>📺 Anúncio</h2><p>Simulação de anúncio recompensado…</p><div class="stars" id="ac">3</div>`);let n=3;const t=setInterval(()=>{n--;const e=document.getElementById('ac');if(e)e.textContent=n;if(n<=0){clearInterval(t);closeM();cb()}},1000)}
+function modal(h){const d=document.createElement('div');d.className='modal';d.id='m';d.innerHTML=`<div class="card">${h}</div>`;document.body.appendChild(d)}
+function closeM(){const m=document.getElementById('m');m&&m.remove()}
+// puzzle
+function solvable(a,r,c){let inv=0;const f=a.filter(x=>x);for(let i=0;i<f.length;i++)for(let j=i+1;j<f.length;j++)if(f[i]>f[j])inv++;if(c%2)return inv%2==0;const rowFromBottom=r-Math.floor(a.indexOf(0)/c);return (inv+rowFromBottom)%2==1}
+function shuffle(r,c){const n=r*c;let a;do{a=[...Array(n-1).keys()].map(x=>x+1).concat(0);for(let i=n-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}}while(!solvable(a,r,c)||solved(a));return a}
+const solved=a=>a.every((v,i)=>i==a.length-1?v==0:v==i+1);
+function manhattan(a,c){let d=0;a.forEach((v,i)=>{if(v){const g=v-1;d+=Math.abs((g/c|0)-(i/c|0))+Math.abs(g%c-i%c)}});return d}
+function start(n){tickLives();if(S.lives<=0)return noLives();const L=LEVELS[n-1];const a=shuffle(L.r,L.c);const est=Math.max(4,Math.round(manhattan(a,L.c)*1.6));
+G={n,L,a,moves:0,maxMoves:Math.ceil(est*L.f),time:0,maxTime:Math.ceil(est*L.f*1.2),cont:false,over:false};
+clearInterval(timer);timer=setInterval(()=>{if(G.over)return;G.time++;if(L.mode=='time'&&G.time>=G.maxTime)lose();hud()},1000);render()}
+function noLives(){modal(`<h2>💔 Sem vidas</h2><p>Próxima vida em ${nextIn()}</p>${S.premium?'':'<button class="btn" onclick="closeM();ad(()=>{S.lives++;save();map()})">📺 Anúncio: +1 ❤️</button>'}<button class="btn y" onclick="closeM();buyLife()">120 🪙: +1 ❤️</button><button class="btn g" onclick="closeM()">Esperar</button>`)}
+function hud(){const e=document.getElementById('hud');if(!e)return;const L=G.L;e.innerHTML=`<span>Fase ${G.n}${L.boss?' 👑':''}</span>`+(L.mode=='moves'?`<span>👣 ${G.maxMoves-G.moves}</span>`:`<span>⏱️ ${G.maxTime-G.time}s</span>`)}
+function render(){const {r,c}=G.L;let h=top()+`<div class="hud" id="hud"></div><div class="board" id="b">`;
+const W=100/c,H=100/r;G.a.forEach((v,i)=>{if(!v)return;h+=`<div class="tile" onclick="tap(${i})" style="left:calc(${(i%c)*W}% + 4px);top:calc(${(i/c|0)*H}% + 4px);width:calc(${W}% - 8px);height:calc(${H}% - 8px);background:${COLORS[(v-1)%12]};font-size:${c>3?44:56}px">${v}</div>`});
+h+=`</div><div class="row"><button class="btn y" onclick="hint()">💡 Dica 30🪙</button><button class="btn g" onclick="quit()">Sair</button></div>`;$(h);hud();swipe()}
+function tap(i){if(G.over)return;const c=G.L.c,z=G.a.indexOf(0);const zr=z/c|0,zc=z%c,ir=i/c|0,ic=i%c;
+if(zr==ir){const s=Math.sign(i-z);for(let k=z;k!=i;k+=s)[G.a[k],G.a[k+s]]=[G.a[k+s],G.a[k]];G.moves+=Math.abs(i-z)}
+else if(zc==ic){const s=Math.sign(i-z)*c;for(let k=z;k!=i;k+=s)[G.a[k],G.a[k+s]]=[G.a[k+s],G.a[k]];G.moves+=Math.abs(ir-zr)}else return;
+navigator.vibrate&&navigator.vibrate(10);render();
+if(solved(G.a))return win();if(G.L.mode=='moves'&&G.moves>=G.maxMoves)lose()}
+function swipe(){const b=document.getElementById('b');let x,y;b.ontouchstart=e=>{x=e.touches[0].clientX;y=e.touches[0].clientY};
+b.ontouchend=e=>{const dx=e.changedTouches[0].clientX-x,dy=e.changedTouches[0].clientY-y;if(Math.max(Math.abs(dx),Math.abs(dy))<30)return;
+const c=G.L.c,z=G.a.indexOf(0);let t;if(Math.abs(dx)>Math.abs(dy))t=dx>0?(z%c?z-1:-1):(z%c<c-1?z+1:-1);else t=dy>0?z-c:z+c;if(t>=0&&t<G.a.length)tap(t)}}
+function hint(){if(S.coins<30)return alert('Moedas insuficientes');const c=G.L.c,z=G.a.indexOf(0);let best=null,bd=1e9;
+[z-c,z+c,z%c?z-1:-1,z%c<c-1?z+1:-1].forEach(t=>{if(t<0||t>=G.a.length)return;const b=[...G.a];[b[z],b[t]]=[b[t],b[z]];const d=manhattan(b,c);if(d<bd){bd=d;best=t}});
+S.coins-=30;save();render();const el=document.querySelectorAll('.tile');el.forEach(e=>{if(e.getAttribute('onclick')=='tap('+best+')')e.style.outline='5px solid #fff'})}
+function quit(){if(!G.over&&G.moves>0&&!confirm('Sair agora gasta 1 vida. Sair?'))return;if(!G.over&&G.moves>0){S.lives--;if(S.lives==maxL()-1)S.last=Date.now();save()}map()}
+function win(){G.over=true;clearInterval(timer);const L=G.L;const left=L.mode=='moves'?1-G.moves/G.maxMoves:1-G.time/G.maxTime;const st=left>=.5?3:left>=.3?2:1;
+let coins=(10+5*st)*(L.boss?2:1);S.stars[G.n]=Math.max(S.stars[G.n]||0,st);S.coins+=coins;save();
+modal(`<h2>🎉 Fase ${G.n} completa!</h2><div class="stars">${'⭐'.repeat(st)}${'☆'.repeat(3-st)}</div><p>+${coins} 🪙</p>
+<button class="btn y" onclick="closeM();ad(()=>{S.coins+=${coins};save();map()})">${S.premium?'🎁':'📺'} Dobrar moedas</button>
+${G.n<30?`<button class="btn" onclick="closeM();start(${G.n+1})">Próxima ▶</button>`:''}<button class="btn g" onclick="closeM();map()">Mapa</button>`)}
+function lose(){G.over=true;const L=G.L;
+const finish=()=>{S.lives--;if(S.lives==maxL()-1)S.last=Date.now();save();clearInterval(timer);modal(`<h2>💔 Perdeu 1 vida</h2><p>❤️ ${S.lives}/${maxL()}</p>${S.lives>0?`<button class="btn" onclick="closeM();start(${G.n})">Tentar de novo</button>`:''}<button class="btn g" onclick="closeM();map()">Mapa</button>`)};
+window._fin=finish;
+if(G.cont)return finish();
+modal(`<h2>${L.mode=='moves'?'👣 Sem movimentos!':'⏱️ Tempo esgotado!'}</h2><p>Continuar com +50% ${L.mode=='moves'?'movimentos':'tempo'}?</p>
+<button class="btn" onclick="closeM();ad(()=>{G.cont=true;G.over=false;if(G.L.mode=='moves')G.maxMoves+=Math.ceil(G.maxMoves/2);else G.maxTime+=Math.ceil(G.maxTime/2);render()})">${S.premium?'🎁 Continuar grátis':'📺 Assistir anúncio'}</button>
+<button class="btn g" onclick="closeM();_fin()">Desistir</button>`)}
+setInterval(()=>{if(!G){tickLives();const t=document.querySelector('.top small');if(t)t.textContent=nextIn()}},1000);
+map();
+</script></body></html>
